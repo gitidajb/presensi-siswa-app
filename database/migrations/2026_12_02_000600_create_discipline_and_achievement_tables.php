@@ -163,16 +163,18 @@ return new class extends Migration
             $table->date('issued_at');
             $table->text('reason_description')->nullable();
             $table->string('document_path')->nullable();
-            $table->jsonb('snapshot')->nullable();
+            if (DB::getDriverName() === 'pgsql') {
+                $table->jsonb('snapshot')->nullable();
+            } else {
+                $table->json('snapshot')->nullable();
+            }
             $table->enum('status', ['draft', 'published', 'acknowledged', 'revoked'])->default('draft');
             $this->audit($table);
-
             $table->index(['school_institution_id', 'student_id'], 'edu_sp_letters_student_idx');
             $table->index('sp_rule_id', 'edu_sp_letters_rule_idx');
         });
         $this->uniqueActive('edu_student_sp_letters', 'edu_sp_letters_number_uq', 'school_institution_id, letter_number');
         $this->uniqueActive('edu_student_sp_letters', 'edu_sp_letters_summons_uq', 'school_institution_id, summons_number');
-
         Schema::create('edu_student_sp_letter_statuses', function (Blueprint $table) {
             $table->id();
             $this->tenant($table, 'edu_student_sp_letter_statuses');
@@ -181,10 +183,8 @@ return new class extends Migration
             $table->text('note')->nullable();
             $table->unsignedBigInteger('created_by')->nullable(); // NULL = created by the system (scheduled job)
             $table->timestamps();
-
             $table->index(['student_sp_letter_id', 'created_at'], 'edu_spl_status_history_idx');
         });
-
         /* ------------------------------------------------------------ counseling */
         Schema::create('edu_student_counseling_minutes', function (Blueprint $table) {
             $table->id();
@@ -196,23 +196,29 @@ return new class extends Migration
             $table->text('problem_description')->nullable();
             $table->text('counseling_result')->nullable();
             $table->text('action_agreement')->nullable();
-            $table->jsonb('snapshot')->nullable(); // frozen document content (student, violation, text)
+            if (DB::getDriverName() === 'pgsql') {
+                $table->jsonb('snapshot')->nullable(); // frozen document content (student, violation, text)
+            } else {
+                $table->json('snapshot')->nullable(); // frozen document content (student, violation, text)
+            }
             $table->string('pdf_template_code', 50)->nullable();
             $table->string('document_path')->nullable();
             $table->timestamp('student_signed_at')->nullable();
             $table->timestamp('guardian_signed_at')->nullable();
             $table->enum('status', ['scheduled', 'in_progress', 'completed', 'escalated'])->default('completed');
             $this->audit($table);
-
             $table->index(['school_institution_id', 'student_id'], 'edu_counseling_student_idx');
             $table->index(['school_institution_id', 'status'], 'edu_counseling_status_idx');
         });
         $this->uniqueActive('edu_student_counseling_minutes', 'edu_counseling_doc_number_uq', 'school_institution_id, document_number');
-        DB::statement(
-            'CREATE INDEX edu_counseling_violation_idx ON edu_student_counseling_minutes (student_violation_id) '
-                . 'WHERE student_violation_id IS NOT NULL'
-        );
-
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement(
+                'CREATE INDEX edu_counseling_violation_idx ON edu_student_counseling_minutes (student_violation_id) '
+                    . 'WHERE student_violation_id IS NOT NULL'
+            );
+        } else {
+            DB::statement('CREATE INDEX edu_counseling_violation_idx ON edu_student_counseling_minutes (student_violation_id)');
+        }
         /* ------------------------------------------------------------ achievements */
         Schema::create('edu_achievement_severities', function (Blueprint $table) {
             $table->id();
@@ -224,7 +230,6 @@ return new class extends Migration
             $this->audit($table);
         });
         $this->uniqueActive('edu_achievement_severities', 'edu_ach_sev_school_code_uq', 'school_institution_id, code');
-
         Schema::create('edu_achievement_categories', function (Blueprint $table) {
             $table->id();
             $this->tenant($table, 'edu_achievement_categories');
@@ -235,12 +240,10 @@ return new class extends Migration
             $table->unsignedInteger('points')->default(0);
             $table->boolean('is_active')->default(true);
             $this->audit($table);
-
             $table->index('achievement_severity_id', 'edu_ach_cat_severity_idx');
         });
         $this->uniqueActive('edu_achievement_categories', 'edu_ach_cat_school_code_uq', 'school_institution_id, code');
         $this->check('edu_achievement_categories', 'edu_ach_cat_points_chk', 'points >= 0');
-
         Schema::create('edu_student_achievements', function (Blueprint $table) {
             $table->id();
             $this->tenant($table, 'edu_student_achievements');
@@ -254,13 +257,11 @@ return new class extends Migration
             $table->string('evidence_path')->nullable();
             $table->enum('status', self::ACHIEVEMENT_STATUSES)->default('created');
             $this->audit($table);
-
             $table->index(['school_institution_id', 'student_id', 'occurred_at'], 'edu_sach_student_date_idx');
             $table->index(['school_institution_id', 'category_id', 'status'], 'edu_sach_category_status_idx');
             $table->index(['academic_year_id', 'student_id'], 'edu_sach_year_student_idx');
             $table->index(['school_institution_id', 'classroom_id'], 'edu_sach_classroom_idx');
         });
-
         Schema::create('edu_student_achievement_statuses', function (Blueprint $table) {
             $table->id();
             $this->tenant($table, 'edu_student_achievement_statuses');
@@ -271,11 +272,9 @@ return new class extends Migration
             $table->string('evidence_path')->nullable();
             $table->unsignedBigInteger('created_by')->nullable();
             $table->timestamps();
-
             $table->index(['student_achievement_id', 'created_at'], 'edu_sach_status_history_idx');
         });
     }
-
     public function down(): void
     {
         foreach (
@@ -299,7 +298,6 @@ return new class extends Migration
             Schema::dropIfExists($t);
         }
     }
-
     private function audit(Blueprint $table): void
     {
         $table->unsignedBigInteger('created_by')->nullable();
@@ -308,27 +306,23 @@ return new class extends Migration
         $table->timestamps();
         $table->softDeletes();
     }
-
     private function tenant(Blueprint $table, string $tableName): void
     {
         $table->foreignId('school_institution_id')
             ->constrained('sys_school_institutions', 'id', $tableName . '_school_fk')
             ->restrictOnDelete();
     }
-
     private function uniqueActive(string $table, string $name, string $columns): void
     {
         if (DB::getDriverName() === 'pgsql') {
             DB::statement("CREATE UNIQUE INDEX {$name} ON {$table} ({$columns}) WHERE deleted_at IS NULL");
             return;
         }
-
         // Solusi untuk MariaDB / MySQL menggunakan kolom virtual
         $activeCol = "{$name}_active";
         DB::statement("ALTER TABLE {$table} ADD {$activeCol} TINYINT(1) GENERATED ALWAYS AS (IF(deleted_at IS NULL, 1, NULL)) VIRTUAL");
         DB::statement("CREATE UNIQUE INDEX {$name} ON {$table} ({$columns}, {$activeCol})");
     }
-
     private function check(string $table, string $name, string $expr): void
     {
         DB::statement("ALTER TABLE {$table} ADD CONSTRAINT {$name} CHECK ({$expr})");
