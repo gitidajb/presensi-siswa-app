@@ -4,7 +4,7 @@ namespace Database\Seeders\Prod;
 
 use App\Models\Portal\AlumniStories;
 use App\Models\Portal\Medsos;
-use App\Models\Portal\Menus;
+use App\Models\Portal\Menu;
 use App\Models\Portal\Sections;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -111,7 +111,7 @@ class PortalSeeder extends Seeder
         ];
 
         foreach ($menus as $menu) {
-            Menus::updateOrCreate(
+            Menu::updateOrCreate(
                 ['id' => $menu['id']],
                 $menu
             );
