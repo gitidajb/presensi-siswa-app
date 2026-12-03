@@ -210,7 +210,7 @@ return new class extends Migration
         $this->uniqueActive('edu_student_counseling_minutes', 'edu_counseling_doc_number_uq', 'school_institution_id, document_number');
         DB::statement(
             'CREATE INDEX edu_counseling_violation_idx ON edu_student_counseling_minutes (student_violation_id) '
-            . 'WHERE student_violation_id IS NOT NULL'
+                . 'WHERE student_violation_id IS NOT NULL'
         );
 
         /* ------------------------------------------------------------ achievements */
@@ -278,13 +278,24 @@ return new class extends Migration
 
     public function down(): void
     {
-        foreach ([
-            'edu_student_achievement_statuses', 'edu_student_achievements', 'edu_achievement_categories',
-            'edu_achievement_severities', 'edu_student_counseling_minutes', 'edu_student_sp_letter_statuses',
-            'edu_student_sp_letters', 'edu_student_violation_statuses', 'edu_student_violations',
-            'edu_student_point_transactions', 'edu_student_points', 'edu_sp_rules',
-            'edu_violation_categories', 'edu_violation_severities',
-        ] as $t) {
+        foreach (
+            [
+                'edu_student_achievement_statuses',
+                'edu_student_achievements',
+                'edu_achievement_categories',
+                'edu_achievement_severities',
+                'edu_student_counseling_minutes',
+                'edu_student_sp_letter_statuses',
+                'edu_student_sp_letters',
+                'edu_student_violation_statuses',
+                'edu_student_violations',
+                'edu_student_point_transactions',
+                'edu_student_points',
+                'edu_sp_rules',
+                'edu_violation_categories',
+                'edu_violation_severities',
+            ] as $t
+        ) {
             Schema::dropIfExists($t);
         }
     }
@@ -307,7 +318,15 @@ return new class extends Migration
 
     private function uniqueActive(string $table, string $name, string $columns): void
     {
-        DB::statement("CREATE UNIQUE INDEX {$name} ON {$table} ({$columns}) WHERE deleted_at IS NULL");
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("CREATE UNIQUE INDEX {$name} ON {$table} ({$columns}) WHERE deleted_at IS NULL");
+            return;
+        }
+
+        // Solusi untuk MariaDB / MySQL menggunakan kolom virtual
+        $activeCol = "{$name}_active";
+        DB::statement("ALTER TABLE {$table} ADD {$activeCol} TINYINT(1) GENERATED ALWAYS AS (IF(deleted_at IS NULL, 1, NULL)) VIRTUAL");
+        DB::statement("CREATE UNIQUE INDEX {$name} ON {$table} ({$columns}, {$activeCol})");
     }
 
     private function check(string $table, string $name, string $expr): void

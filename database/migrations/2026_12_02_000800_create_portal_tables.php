@@ -81,7 +81,7 @@ return new class extends Migration
         // Public listing: newest published first.
         DB::statement(
             'CREATE INDEX portal_news_published_idx ON portal_news (created_at DESC) '
-            . 'WHERE is_published AND deleted_at IS NULL'
+                . 'WHERE is_published AND deleted_at IS NULL'
         );
 
         Schema::create('portal_news_categories', function (Blueprint $table) {
@@ -122,10 +122,19 @@ return new class extends Migration
 
     public function down(): void
     {
-        foreach ([
-            'portal_comments', 'portal_news_tags', 'portal_news_categories', 'portal_news',
-            'portal_tags', 'portal_sections', 'portal_alumni_stories', 'portal_social_media', 'portal_menus',
-        ] as $t) {
+        foreach (
+            [
+                'portal_comments',
+                'portal_news_tags',
+                'portal_news_categories',
+                'portal_news',
+                'portal_tags',
+                'portal_sections',
+                'portal_alumni_stories',
+                'portal_social_media',
+                'portal_menus',
+            ] as $t
+        ) {
             Schema::dropIfExists($t);
         }
     }
@@ -141,6 +150,14 @@ return new class extends Migration
 
     private function uniqueActive(string $table, string $name, string $columns): void
     {
-        DB::statement("CREATE UNIQUE INDEX {$name} ON {$table} ({$columns}) WHERE deleted_at IS NULL");
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("CREATE UNIQUE INDEX {$name} ON {$table} ({$columns}) WHERE deleted_at IS NULL");
+            return;
+        }
+
+        // Solusi untuk MariaDB / MySQL menggunakan kolom virtual
+        $activeCol = "{$name}_active";
+        DB::statement("ALTER TABLE {$table} ADD {$activeCol} TINYINT(1) GENERATED ALWAYS AS (IF(deleted_at IS NULL, 1, NULL)) VIRTUAL");
+        DB::statement("CREATE UNIQUE INDEX {$name} ON {$table} ({$columns}, {$activeCol})");
     }
 };

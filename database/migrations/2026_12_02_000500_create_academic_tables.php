@@ -110,10 +110,17 @@ return new class extends Migration
 
     public function down(): void
     {
-        foreach ([
-            'edu_configs', 'edu_journal_student_attendances', 'edu_journal_attendances',
-            'edu_journal_schedules', 'edu_personnel_subjects', 'edu_subjects', 'edu_session_times',
-        ] as $t) {
+        foreach (
+            [
+                'edu_configs',
+                'edu_journal_student_attendances',
+                'edu_journal_attendances',
+                'edu_journal_schedules',
+                'edu_personnel_subjects',
+                'edu_subjects',
+                'edu_session_times',
+            ] as $t
+        ) {
             Schema::dropIfExists($t);
         }
     }
@@ -136,7 +143,15 @@ return new class extends Migration
 
     private function uniqueActive(string $table, string $name, string $columns): void
     {
-        DB::statement("CREATE UNIQUE INDEX {$name} ON {$table} ({$columns}) WHERE deleted_at IS NULL");
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("CREATE UNIQUE INDEX {$name} ON {$table} ({$columns}) WHERE deleted_at IS NULL");
+            return;
+        }
+
+        // Solusi untuk MariaDB / MySQL menggunakan kolom virtual
+        $activeCol = "{$name}_active";
+        DB::statement("ALTER TABLE {$table} ADD {$activeCol} TINYINT(1) GENERATED ALWAYS AS (IF(deleted_at IS NULL, 1, NULL)) VIRTUAL");
+        DB::statement("CREATE UNIQUE INDEX {$name} ON {$table} ({$columns}, {$activeCol})");
     }
 
     private function check(string $table, string $name, string $expr): void

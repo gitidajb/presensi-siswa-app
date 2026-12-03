@@ -217,7 +217,7 @@ return new class extends Migration
         });
         DB::statement(
             'CREATE INDEX core_att_special_slot_idx ON core_attendances (special_schedule_slot_id) '
-            . 'WHERE special_schedule_slot_id IS NOT NULL'
+                . 'WHERE special_schedule_slot_id IS NOT NULL'
         );
 
         // Automatic attendance groups (formerly code_attendance_automatics).
@@ -256,14 +256,24 @@ return new class extends Migration
 
     public function down(): void
     {
-        foreach ([
-            'core_auto_attendance_group_members', 'core_auto_attendance_groups', 'core_attendances',
-            'core_attendance_schedule_snapshots', 'core_attendance_academic_year_snapshots',
-            'core_attendance_semester_snapshots', 'core_attendance_classroom_snapshots',
-            'core_attendance_student_snapshots', 'core_special_schedule_slot_classes',
-            'core_special_schedule_slots', 'core_special_schedules', 'core_attendance_schedules',
-            'core_role_schedule_types', 'core_schedule_types',
-        ] as $t) {
+        foreach (
+            [
+                'core_auto_attendance_group_members',
+                'core_auto_attendance_groups',
+                'core_attendances',
+                'core_attendance_schedule_snapshots',
+                'core_attendance_academic_year_snapshots',
+                'core_attendance_semester_snapshots',
+                'core_attendance_classroom_snapshots',
+                'core_attendance_student_snapshots',
+                'core_special_schedule_slot_classes',
+                'core_special_schedule_slots',
+                'core_special_schedules',
+                'core_attendance_schedules',
+                'core_role_schedule_types',
+                'core_schedule_types',
+            ] as $t
+        ) {
             Schema::dropIfExists($t);
         }
     }
@@ -286,7 +296,15 @@ return new class extends Migration
 
     private function uniqueActive(string $table, string $name, string $columns): void
     {
-        DB::statement("CREATE UNIQUE INDEX {$name} ON {$table} ({$columns}) WHERE deleted_at IS NULL");
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("CREATE UNIQUE INDEX {$name} ON {$table} ({$columns}) WHERE deleted_at IS NULL");
+            return;
+        }
+
+        // Solusi untuk MariaDB / MySQL menggunakan kolom virtual
+        $activeCol = "{$name}_active";
+        DB::statement("ALTER TABLE {$table} ADD {$activeCol} TINYINT(1) GENERATED ALWAYS AS (IF(deleted_at IS NULL, 1, NULL)) VIRTUAL");
+        DB::statement("CREATE UNIQUE INDEX {$name} ON {$table} ({$columns}, {$activeCol})");
     }
 
     private function check(string $table, string $name, string $expr): void

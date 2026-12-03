@@ -329,13 +329,28 @@ return new class extends Migration
 
     public function down(): void
     {
-        foreach ([
-            'sys_academic_calendar_classes', 'std_student_boardings', 'std_student_identifiers',
-            'std_student_registrations', 'std_student_documents', 'std_student_bank_accounts',
-            'std_student_assistances', 'std_student_transportations', 'std_student_measurements',
-            'std_student_enrollments', 'std_student_classrooms', 'std_student_educations', 'std_schools',
-            'std_student_parents', 'std_student_contacts', 'std_student_addresses', 'std_students', 'std_classes',
-        ] as $t) {
+        foreach (
+            [
+                'sys_academic_calendar_classes',
+                'std_student_boardings',
+                'std_student_identifiers',
+                'std_student_registrations',
+                'std_student_documents',
+                'std_student_bank_accounts',
+                'std_student_assistances',
+                'std_student_transportations',
+                'std_student_measurements',
+                'std_student_enrollments',
+                'std_student_classrooms',
+                'std_student_educations',
+                'std_schools',
+                'std_student_parents',
+                'std_student_contacts',
+                'std_student_addresses',
+                'std_students',
+                'std_classes',
+            ] as $t
+        ) {
             Schema::dropIfExists($t);
         }
     }
@@ -358,6 +373,14 @@ return new class extends Migration
 
     private function uniqueActive(string $table, string $name, string $columns): void
     {
-        DB::statement("CREATE UNIQUE INDEX {$name} ON {$table} ({$columns}) WHERE deleted_at IS NULL");
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("CREATE UNIQUE INDEX {$name} ON {$table} ({$columns}) WHERE deleted_at IS NULL");
+            return;
+        }
+
+        // Solusi untuk MariaDB / MySQL menggunakan kolom virtual
+        $activeCol = "{$name}_active";
+        DB::statement("ALTER TABLE {$table} ADD {$activeCol} TINYINT(1) GENERATED ALWAYS AS (IF(deleted_at IS NULL, 1, NULL)) VIRTUAL");
+        DB::statement("CREATE UNIQUE INDEX {$name} ON {$table} ({$columns}, {$activeCol})");
     }
 };
