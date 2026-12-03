@@ -42,10 +42,15 @@ return new class extends Migration
             $table->timestamp('uploaded_at')->nullable();
             $table->timestamps();
         });
+
         // Finished jobs pile up forever; index only the ones the worker still cares about.
-        DB::statement(
-            "CREATE INDEX google_drive_jobs_open_idx ON google_drive_jobs (status, id) WHERE status <> 'success'"
-        );
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement(
+                "CREATE INDEX google_drive_jobs_open_idx ON google_drive_jobs (status, id) WHERE status <> 'success'"
+            );
+        } else {
+            DB::statement("CREATE INDEX google_drive_jobs_open_idx ON google_drive_jobs (status, id)");
+        }
     }
 
     public function down(): void
