@@ -201,25 +201,25 @@ return new class extends Migration
             $table->time('early_leave_duration')->nullable();
             $table->text('note')->nullable();
             $table->text('documents')->nullable();
-
             // Snapshot links. Snapshots are never deleted, so these FKs are intentionally not indexed.
             $table->foreignId('student_snapshot_id')->nullable()->constrained('core_attendance_student_snapshots')->nullOnDelete();
             $table->foreignId('classroom_snapshot_id')->nullable()->constrained('core_attendance_classroom_snapshots')->nullOnDelete();
             $table->foreignId('semester_snapshot_id')->nullable()->constrained('core_attendance_semester_snapshots')->nullOnDelete();
             $table->foreignId('academic_year_snapshot_id')->nullable()->constrained('core_attendance_academic_year_snapshots')->nullOnDelete();
             $table->foreignId('schedule_snapshot_id')->nullable()->constrained('core_attendance_schedule_snapshots')->nullOnDelete();
-
             $this->audit($table);
-
             $table->index(['school_institution_id', 'date', 'status'], 'core_att_school_date_status_idx');
             $table->index(['person_id', 'date'], 'core_att_person_date_idx');
             $table->index(['schedule_id', 'date'], 'core_att_schedule_date_idx');
         });
-        DB::statement(
-            'CREATE INDEX core_att_special_slot_idx ON core_attendances (special_schedule_slot_id) '
-                . 'WHERE special_schedule_slot_id IS NOT NULL'
-        );
-
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement(
+                'CREATE INDEX core_att_special_slot_idx ON core_attendances (special_schedule_slot_id) '
+                    . 'WHERE special_schedule_slot_id IS NOT NULL'
+            );
+        } else {
+            DB::statement('CREATE INDEX core_att_special_slot_idx ON core_attendances (special_schedule_slot_id)');
+        }
         // Automatic attendance groups (formerly code_attendance_automatics).
         Schema::create('core_auto_attendance_groups', function (Blueprint $table) {
             $table->id();
@@ -230,10 +230,13 @@ return new class extends Migration
             $table->date('start_date')->nullable();
             $table->date('end_date')->nullable();
             $table->enum('status', self::STATUSES)->default('present');
-            $table->jsonb('active_days')->default(DB::raw("'[1,2,3,4,5,6,7]'::jsonb")); // ISO weekdays
+            if (DB::getDriverName() === 'pgsql') {
+                $table->jsonb('active_days')->default(DB::raw("'[1,2,3,4,5,6,7]'::jsonb")); // ISO weekdays
+            } else {
+                $table->json('active_days')->default(DB::raw("('[1,2,3,4,5,6,7]')")); // ISO weekdays
+            }
             $table->boolean('is_active')->default(true);
             $this->audit($table);
-
             $table->index(['school_institution_id', 'is_active'], 'core_auto_att_groups_school_idx');
         });
         $this->check(
@@ -241,19 +244,16 @@ return new class extends Migration
             'core_auto_att_groups_dates_chk',
             'start_date IS NULL OR end_date IS NULL OR end_date >= start_date'
         );
-
         Schema::create('core_auto_attendance_group_members', function (Blueprint $table) {
             $table->id();
             $table->foreignId('group_id')->constrained('core_auto_attendance_groups')->cascadeOnDelete();
             $table->string('referenceable_type', 50);
             $table->unsignedBigInteger('referenceable_id');
             $table->timestamps();
-
             $table->unique(['group_id', 'referenceable_type', 'referenceable_id'], 'core_auto_att_members_uq');
             $table->index(['referenceable_type', 'referenceable_id'], 'core_auto_att_members_ref_idx');
         });
     }
-
     public function down(): void
     {
         foreach (
@@ -277,7 +277,6 @@ return new class extends Migration
             Schema::dropIfExists($t);
         }
     }
-
     private function audit(Blueprint $table): void
     {
         $table->unsignedBigInteger('created_by')->nullable();
@@ -286,27 +285,23 @@ return new class extends Migration
         $table->timestamps();
         $table->softDeletes();
     }
-
     private function tenant(Blueprint $table, string $tableName): void
     {
         $table->foreignId('school_institution_id')
             ->constrained('sys_school_institutions', 'id', $tableName . '_school_fk')
             ->restrictOnDelete();
     }
-
     private function uniqueActive(string $table, string $name, string $columns): void
     {
         if (DB::getDriverName() === 'pgsql') {
             DB::statement("CREATE UNIQUE INDEX {$name} ON {$table} ({$columns}) WHERE deleted_at IS NULL");
             return;
         }
-
         // Solusi untuk MariaDB / MySQL menggunakan kolom virtual
         $activeCol = "{$name}_active";
         DB::statement("ALTER TABLE {$table} ADD {$activeCol} TINYINT(1) GENERATED ALWAYS AS (IF(deleted_at IS NULL, 1, NULL)) VIRTUAL");
         DB::statement("CREATE UNIQUE INDEX {$name} ON {$table} ({$columns}, {$activeCol})");
     }
-
     private function check(string $table, string $name, string $expr): void
     {
         DB::statement("ALTER TABLE {$table} ADD CONSTRAINT {$name} CHECK ({$expr})");
