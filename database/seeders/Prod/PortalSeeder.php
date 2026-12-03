@@ -2,7 +2,7 @@
 
 namespace Database\Seeders\Prod;
 
-use App\Models\Portal\AlumniStories;
+use App\Models\Portal\AlumniStory;
 use App\Models\Portal\SocialMedia;
 use App\Models\Portal\Menu;
 use App\Models\Portal\Sections;
@@ -177,7 +177,7 @@ class PortalSeeder extends Seeder
         ];
 
         foreach ($portal_cerita_alumni as $key => $cerita_alumni) {
-            AlumniStories::updateOrCreate(
+            AlumniStory::updateOrCreate(
                 ['id' => $key + 1],
                 $cerita_alumni
             );
