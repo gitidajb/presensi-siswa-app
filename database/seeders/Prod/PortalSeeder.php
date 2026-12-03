@@ -3,7 +3,7 @@
 namespace Database\Seeders\Prod;
 
 use App\Models\Portal\AlumniStories;
-use App\Models\Portal\Medsos;
+use App\Models\Portal\SocialMedia;
 use App\Models\Portal\Menu;
 use App\Models\Portal\Sections;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
@@ -125,7 +125,7 @@ class PortalSeeder extends Seeder
         ];
 
         foreach ($portal_medsos as $medsos) {
-            Medsos::updateOrCreate(
+            SocialMedia::updateOrCreate(
                 ['name' => $medsos['name']],
                 $medsos
             );
