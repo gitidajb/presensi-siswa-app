@@ -5,7 +5,7 @@ namespace Database\Seeders\Prod;
 use App\Models\Portal\AlumniStory;
 use App\Models\Portal\SocialMedia;
 use App\Models\Portal\Menu;
-use App\Models\Portal\Sections;
+use App\Models\Portal\Section;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Storage;
@@ -219,7 +219,7 @@ class PortalSeeder extends Seeder
         ];
 
         foreach ($portal_sections as $section) {
-            Sections::updateOrCreate(
+            Section::updateOrCreate(
                 ['title' => $section['title']],
                 $section
             );
