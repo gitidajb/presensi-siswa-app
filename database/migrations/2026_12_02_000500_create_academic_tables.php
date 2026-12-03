@@ -105,7 +105,8 @@ return new class extends Migration
             $table->text('description')->nullable();
             $this->audit($table);
         });
-        $this->uniqueActive('edu_configs', 'edu_configs_school_key_uq', 'school_institution_id, key');
+        // $this->uniqueActive('edu_configs', 'edu_configs_school_key_uq', 'school_institution_id, key');
+        $this->uniqueActive('edu_configs', 'edu_configs_school_key_uq', 'school_institution_id, `key`');
     }
 
     public function down(): void
