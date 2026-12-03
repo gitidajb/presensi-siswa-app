@@ -3,12 +3,9 @@
 namespace Database\Seeders\Prod;
 
 use App\Models\Portal\News;
-use App\Models\Portal\BeritaKategori;
-use App\Models\Portal\BeritaTags;
 use App\Models\Portal\NewsCategory;
-use App\Models\Portal\Tags;
+use App\Models\Portal\Tag;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Faker\Factory as Faker;
 use Illuminate\Support\Facades\Storage;
@@ -56,7 +53,7 @@ class NewsSeeder extends Seeder
         $tags = ['Pendidikan', 'Sekolah', 'Guru', 'Siswa', 'Kurikulum', 'Ekstrakurikuler', 'Prestasi', 'Fasilitas', 'Teknologi', 'Inovasi'];
 
         foreach ($tags as $tag) {
-            Tags::updateOrCreate([
+            Tag::updateOrCreate([
                 'name' => $tag
                 ],[
                 'slug' => Str::slug($tag),
