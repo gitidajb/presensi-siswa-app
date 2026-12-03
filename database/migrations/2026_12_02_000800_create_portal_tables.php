@@ -78,11 +78,16 @@ return new class extends Migration
             $this->audit($table);
         });
         $this->uniqueActive('portal_news', 'portal_news_slug_uq', 'slug');
+        
         // Public listing: newest published first.
-        DB::statement(
-            'CREATE INDEX portal_news_published_idx ON portal_news (created_at DESC) '
-                . 'WHERE is_published AND deleted_at IS NULL'
-        );
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement(
+                'CREATE INDEX portal_news_published_idx ON portal_news (created_at DESC) '
+                    . 'WHERE is_published AND deleted_at IS NULL'
+            );
+        } else {
+            DB::statement('CREATE INDEX portal_news_published_idx ON portal_news (is_published, deleted_at, created_at)');
+        }
 
         Schema::create('portal_news_categories', function (Blueprint $table) {
             $table->id();
@@ -117,7 +122,12 @@ return new class extends Migration
 
             $table->index(['portal_news_id', 'created_at'], 'portal_comments_news_idx');
         });
-        DB::statement('CREATE INDEX portal_comments_parent_idx ON portal_comments (parent_id) WHERE parent_id IS NOT NULL');
+        
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('CREATE INDEX portal_comments_parent_idx ON portal_comments (parent_id) WHERE parent_id IS NOT NULL');
+        } else {
+            DB::statement('CREATE INDEX portal_comments_parent_idx ON portal_comments (parent_id)');
+        }
     }
 
     public function down(): void
